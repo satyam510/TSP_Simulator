@@ -1,0 +1,1186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Impossible Route — Travelling Salesman Problem</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#05060A;
+  --bg2:#0A0C14;
+  --bg3:#0F1220;
+  --text:#F8FAFC;
+  --text2:#94A3B8;
+  --text3:#64748B;
+  --cyan:#06B6D4;
+  --indigo:#4F46E5;
+  --violet:#8B5CF6;
+  --amber:#F59E0B;
+  --grid:rgba(148,163,184,0.08);
+  --border:rgba(148,163,184,0.12);
+  --font-display:'Space Grotesk',sans-serif;
+  --font-body:'Inter',sans-serif;
+  --font-mono:'JetBrains Mono',monospace;
+}
+html{scroll-behavior:smooth;overflow-x:hidden}
+body{background:var(--bg);color:var(--text);font-family:var(--font-body);line-height:1.6;overflow-x:hidden;cursor:none}
+
+/* CUSTOM CURSOR */
+#cursor{position:fixed;width:12px;height:12px;background:var(--cyan);border-radius:50%;pointer-events:none;z-index:9999;transform:translate(-50%,-50%);transition:width .2s,height .2s,background .2s;mix-blend-mode:screen}
+#cursor-ring{position:fixed;width:36px;height:36px;border:1px solid rgba(6,182,212,0.5);border-radius:50%;pointer-events:none;z-index:9998;transform:translate(-50%,-50%);transition:all .15s ease}
+body:hover #cursor{opacity:1}
+
+/* SCROLLBAR */
+::-webkit-scrollbar{width:2px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--indigo);border-radius:2px}
+
+/* PRELOADER */
+#preloader{position:fixed;inset:0;background:var(--bg);z-index:10000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:32px}
+#preloader .pl-label{font-family:var(--font-mono);font-size:11px;color:var(--text3);letter-spacing:.2em;text-transform:uppercase}
+#preloader .pl-counter{font-family:var(--font-mono);font-size:48px;font-weight:500;color:var(--text);line-height:1}
+#preloader .pl-bar-wrap{width:200px;height:1px;background:var(--border)}
+#preloader .pl-bar{height:1px;width:0%;background:var(--cyan);transition:width .05s linear}
+#preloader .pl-route-canvas{position:absolute;inset:0;opacity:.3}
+
+/* NOISE OVERLAY */
+#noise{position:fixed;inset:0;pointer-events:none;z-index:9997;opacity:.03;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");background-size:200px 200px}
+
+/* GLOBAL GRID BG */
+.grid-bg{background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:60px 60px}
+
+/* NAV */
+nav{position:fixed;top:0;left:0;right:0;z-index:1000;padding:20px 48px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid transparent;transition:all .4s}
+nav.scrolled{background:rgba(5,6,10,0.85);backdrop-filter:blur(20px);border-bottom-color:var(--border)}
+.nav-logo{font-family:var(--font-mono);font-size:12px;color:var(--cyan);letter-spacing:.15em;text-transform:uppercase}
+.nav-links{display:flex;gap:32px}
+.nav-links a{font-size:12px;color:var(--text3);text-decoration:none;font-family:var(--font-mono);letter-spacing:.08em;transition:color .2s}
+.nav-links a:hover{color:var(--cyan)}
+.nav-cta{font-family:var(--font-mono);font-size:11px;color:var(--cyan);border:1px solid rgba(6,182,212,0.4);padding:8px 16px;border-radius:2px;text-decoration:none;transition:all .2s;letter-spacing:.1em}
+.nav-cta:hover{background:rgba(6,182,212,0.1)}
+
+/* SECTIONS */
+section{position:relative;overflow:hidden}
+
+/* HERO */
+#hero{height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;position:relative}
+#hero-canvas{position:absolute;inset:0;width:100%;height:100%}
+.hero-content{position:relative;z-index:2;max-width:900px;padding:0 24px}
+.hero-tag{font-family:var(--font-mono);font-size:10px;color:var(--text3);letter-spacing:.25em;text-transform:uppercase;margin-bottom:32px;display:flex;align-items:center;gap:16px}
+.hero-tag span{color:var(--cyan)}
+.hero-tag::before,.hero-tag::after{content:'';flex:1;height:1px;background:var(--border)}
+.hero-h1{font-family:var(--font-display);font-size:clamp(3rem,8vw,7rem);font-weight:700;line-height:.95;letter-spacing:-.03em;margin-bottom:24px;color:var(--text)}
+.hero-h1 em{font-style:normal;color:transparent;-webkit-text-stroke:1px var(--cyan);display:block}
+.hero-sub{font-size:clamp(.9rem,1.5vw,1.1rem);color:var(--text2);max-width:500px;margin:0 auto 48px;line-height:1.7}
+.hero-cta{display:inline-flex;align-items:center;gap:12px;font-family:var(--font-mono);font-size:12px;letter-spacing:.15em;text-transform:uppercase;color:var(--bg);background:var(--cyan);padding:16px 32px;border-radius:2px;text-decoration:none;transition:all .3s;position:relative;overflow:hidden}
+.hero-cta::after{content:'';position:absolute;inset:0;background:white;opacity:0;transition:opacity .2s}
+.hero-cta:hover::after{opacity:.1}
+.hero-cta svg{width:16px;height:16px;transition:transform .3s}
+.hero-cta:hover svg{transform:translateX(4px)}
+.hero-scroll{position:absolute;bottom:32px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;z-index:2}
+.hero-scroll span{font-family:var(--font-mono);font-size:10px;color:var(--text3);letter-spacing:.2em}
+.scroll-line{width:1px;height:60px;background:linear-gradient(var(--cyan),transparent);animation:scrollPulse 2s ease-in-out infinite}
+@keyframes scrollPulse{0%,100%{opacity:.3;transform:scaleY(.8)}50%{opacity:1;transform:scaleY(1)}}
+
+/* SECTION COMMON */
+.section-inner{max-width:1200px;margin:0 auto;padding:120px 48px}
+.section-tag{font-family:var(--font-mono);font-size:10px;color:var(--cyan);letter-spacing:.3em;text-transform:uppercase;margin-bottom:16px;display:flex;align-items:center;gap:12px}
+.section-tag::before{content:'';width:24px;height:1px;background:var(--cyan)}
+.section-h2{font-family:var(--font-display);font-size:clamp(2rem,5vw,4rem);font-weight:700;letter-spacing:-.02em;line-height:1.05;margin-bottom:24px}
+.section-h2 .accent-cyan{color:var(--cyan)}
+.section-h2 .accent-violet{color:var(--violet)}
+.section-h2 .accent-amber{color:var(--amber)}
+.section-lead{font-size:1.1rem;color:var(--text2);max-width:600px;line-height:1.8;margin-bottom:64px}
+
+/* EXPLAINER */
+#explainer{background:var(--bg)}
+.explainer-grid{display:grid;grid-template-columns:1fr 1.4fr;gap:80px;align-items:start}
+.explainer-text{}
+.callout-list{list-style:none;display:flex;flex-direction:column;gap:16px;margin-top:40px}
+.callout-item{display:flex;align-items:flex-start;gap:16px;padding:20px;border:1px solid var(--border);border-radius:4px;background:rgba(255,255,255,.02);transition:border-color .3s}
+.callout-item:hover{border-color:rgba(6,182,212,.3)}
+.callout-icon{width:32px;height:32px;border-radius:2px;background:rgba(6,182,212,.1);border:1px solid rgba(6,182,212,.3);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.callout-icon svg{width:16px;height:16px;color:var(--cyan)}
+.callout-text h4{font-family:var(--font-display);font-size:.85rem;font-weight:600;margin-bottom:4px}
+.callout-text p{font-size:.8rem;color:var(--text3);line-height:1.5}
+#tsp-canvas-wrap{position:relative;border-radius:8px;overflow:hidden;border:1px solid var(--border);background:var(--bg3)}
+#tsp-canvas{display:block;cursor:crosshair}
+.canvas-toolbar{display:flex;gap:8px;padding:12px;border-bottom:1px solid var(--border);background:var(--bg2);flex-wrap:wrap}
+.tool-btn{font-family:var(--font-mono);font-size:10px;color:var(--text2);background:transparent;border:1px solid var(--border);padding:6px 12px;border-radius:2px;cursor:pointer;transition:all .2s;letter-spacing:.08em}
+.tool-btn:hover,.tool-btn.active{color:var(--cyan);border-color:rgba(6,182,212,.5);background:rgba(6,182,212,.08)}
+.canvas-status{padding:8px 12px;border-top:1px solid var(--border);background:var(--bg2);display:flex;justify-content:space-between;align-items:center}
+.dist-display{font-family:var(--font-mono);font-size:11px;color:var(--cyan)}
+.hint-text{font-family:var(--font-mono);font-size:10px;color:var(--text3)}
+
+/* COMPLEXITY */
+#complexity{background:var(--bg2)}
+.complexity-inner{max-width:1200px;margin:0 auto;padding:120px 48px}
+.complexity-grid{display:grid;grid-template-columns:1fr 1fr;gap:80px;align-items:center}
+.factorial-list{display:flex;flex-direction:column;gap:2px;margin-top:40px}
+.factorial-row{display:flex;align-items:center;gap:16px;padding:16px 20px;border-left:2px solid var(--border);transition:all .4s;position:relative;overflow:hidden}
+.factorial-row::before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(6,182,212,.05),transparent);transform:translateX(-100%);transition:transform .4s}
+.factorial-row.highlight{border-left-color:var(--amber)}
+.factorial-row.highlight::before{transform:translateX(0)}
+.factorial-row.highlight .f-num{color:var(--amber)}
+.f-cities{font-family:var(--font-mono);font-size:11px;color:var(--text3);width:80px;flex-shrink:0}
+.f-bar-wrap{flex:1;height:2px;background:var(--border);border-radius:1px;overflow:hidden}
+.f-bar{height:100%;background:linear-gradient(90deg,var(--cyan),var(--violet));border-radius:1px;width:0%;transition:width 1s ease}
+.f-num{font-family:var(--font-mono);font-size:14px;color:var(--text2);min-width:220px;text-align:right;font-weight:500}
+.f-num.huge{color:var(--amber);font-size:12px}
+#complexity-canvas{width:100%;height:400px;border-radius:8px;border:1px solid var(--border);background:var(--bg3)}
+.complexity-formula{margin-top:32px;padding:20px;background:var(--bg3);border:1px solid var(--border);border-radius:4px;font-family:var(--font-mono);font-size:13px;color:var(--text2);line-height:1.8}
+.complexity-formula .highlight-amber{color:var(--amber);font-weight:600}
+.complexity-formula .highlight-cyan{color:var(--cyan);font-weight:600}
+
+/* SIM LAB */
+#simulator{background:var(--bg)}
+.sim-layout{display:grid;grid-template-columns:300px 1fr;gap:24px;align-items:start}
+.sim-controls{background:var(--bg2);border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.sim-controls-header{padding:16px 20px;border-bottom:1px solid var(--border);font-family:var(--font-mono);font-size:10px;color:var(--cyan);letter-spacing:.2em;text-transform:uppercase;display:flex;align-items:center;gap:8px}
+.sim-controls-header::before{content:'';width:6px;height:6px;background:var(--cyan);border-radius:50%;animation:blink 1.5s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+.control-group{padding:16px 20px;border-bottom:1px solid var(--border)}
+.control-label{font-family:var(--font-mono);font-size:10px;color:var(--text3);letter-spacing:.15em;text-transform:uppercase;margin-bottom:10px}
+.range-wrap{display:flex;align-items:center;gap:12px}
+input[type=range]{flex:1;appearance:none;height:2px;background:var(--border);border-radius:1px;outline:none;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:14px;height:14px;background:var(--cyan);border-radius:50%;cursor:pointer;transition:transform .2s}
+input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.3)}
+.range-val{font-family:var(--font-mono);font-size:12px;color:var(--cyan);min-width:24px;text-align:right}
+.algo-selector{display:flex;flex-direction:column;gap:6px}
+.algo-btn{background:transparent;border:1px solid var(--border);color:var(--text3);padding:8px 12px;border-radius:2px;cursor:pointer;font-family:var(--font-mono);font-size:11px;text-align:left;transition:all .2s;display:flex;align-items:center;justify-content:space-between}
+.algo-btn:hover{color:var(--text);border-color:rgba(148,163,184,.3)}
+.algo-btn.active{color:var(--cyan);border-color:rgba(6,182,212,.5);background:rgba(6,182,212,.06)}
+.algo-btn .algo-tag{font-size:9px;padding:2px 6px;border-radius:2px;background:rgba(148,163,184,.1)}
+.algo-btn.active .algo-tag{background:rgba(6,182,212,.15);color:var(--cyan)}
+.sim-action-btns{padding:16px 20px;display:flex;flex-direction:column;gap:8px}
+.btn-primary{background:var(--cyan);color:var(--bg);border:none;padding:12px 16px;border-radius:2px;font-family:var(--font-mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;transition:all .2s;font-weight:500}
+.btn-primary:hover{background:#07CCF0}
+.btn-primary:disabled{opacity:.4;cursor:not-allowed}
+.btn-secondary{background:transparent;color:var(--text2);border:1px solid var(--border);padding:10px 16px;border-radius:2px;font-family:var(--font-mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;transition:all .2s}
+.btn-secondary:hover{color:var(--text);border-color:rgba(148,163,184,.3)}
+.sim-stats{padding:16px 20px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:10px}
+.stat-row{display:flex;justify-content:space-between;align-items:center}
+.stat-label{font-family:var(--font-mono);font-size:9px;color:var(--text3);letter-spacing:.15em;text-transform:uppercase}
+.stat-val{font-family:var(--font-mono);font-size:13px;color:var(--cyan)}
+.sim-canvas-wrap{border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--bg3);position:relative}
+#sim-canvas{display:block;width:100%}
+.sim-canvas-overlay{position:absolute;top:12px;right:12px;display:flex;flex-direction:column;gap:6px;z-index:10}
+.sim-badge{font-family:var(--font-mono);font-size:9px;padding:4px 8px;border-radius:2px;letter-spacing:.12em;text-transform:uppercase}
+.sim-badge.running{background:rgba(6,182,212,.15);color:var(--cyan);border:1px solid rgba(6,182,212,.3)}
+.sim-badge.done{background:rgba(139,92,246,.15);color:var(--violet);border:1px solid rgba(139,92,246,.3)}
+.sim-badge.idle{background:rgba(148,163,184,.08);color:var(--text3);border:1px solid var(--border)}
+.speed-wrap{display:flex;gap:4px}
+.speed-btn{background:transparent;border:1px solid var(--border);color:var(--text3);padding:4px 8px;border-radius:2px;font-family:var(--font-mono);font-size:10px;cursor:pointer;transition:all .2s}
+.speed-btn.active{color:var(--cyan);border-color:rgba(6,182,212,.4)}
+.warning-note{background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.2);border-radius:4px;padding:10px 14px;font-family:var(--font-mono);font-size:10px;color:var(--amber);line-height:1.5;display:none}
+
+/* ALGORITHM COMPARISON */
+#algorithms{background:var(--bg2)}
+.algo-cards{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--border);border-radius:8px;overflow:hidden;margin-top:64px}
+.algo-card{background:var(--bg3);padding:32px 24px;transition:background .3s;cursor:default;position:relative;overflow:hidden}
+.algo-card::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,transparent,rgba(255,255,255,.02));opacity:0;transition:opacity .3s}
+.algo-card:hover{background:var(--bg2)}
+.algo-card:hover::before{opacity:1}
+.ac-tag{font-family:var(--font-mono);font-size:9px;letter-spacing:.2em;text-transform:uppercase;margin-bottom:16px;display:inline-flex;align-items:center;gap:6px}
+.ac-tag::before{content:'';width:16px;height:1px}
+.ac-bf .ac-tag{color:var(--violet)} .ac-bf .ac-tag::before{background:var(--violet)}
+.ac-gr .ac-tag{color:var(--cyan)} .ac-gr .ac-tag::before{background:var(--cyan)}
+.ac-dp .ac-tag{color:var(--indigo)} .ac-dp .ac-tag::before{background:var(--indigo)}
+.ac-2o .ac-tag{color:var(--amber)} .ac-2o .ac-tag::before{background:var(--amber)}
+.ac-title{font-family:var(--font-display);font-size:1.3rem;font-weight:700;margin-bottom:8px}
+.ac-complexity{font-family:var(--font-mono);font-size:1.5rem;font-weight:500;margin-bottom:16px}
+.ac-bf .ac-complexity{color:var(--violet)}
+.ac-gr .ac-complexity{color:var(--cyan)}
+.ac-dp .ac-complexity{color:var(--indigo)}
+.ac-2o .ac-complexity{color:var(--amber)}
+.ac-props{display:flex;flex-direction:column;gap:8px;margin-bottom:20px}
+.ac-prop{display:flex;align-items:center;gap:8px;font-size:.8rem;color:var(--text2)}
+.ac-prop .dot{width:4px;height:4px;border-radius:50%;flex-shrink:0}
+.ac-bf .dot{background:var(--violet)} .ac-gr .dot{background:var(--cyan)}
+.ac-dp .dot{background:var(--indigo)} .ac-2o .dot{background:var(--amber)}
+.ac-mini-canvas{width:100%;height:100px;border-radius:4px;border:1px solid var(--border);background:var(--bg)}
+.ac-verdict{margin-top:16px;padding:10px 12px;border-radius:2px;font-family:var(--font-mono);font-size:9px;line-height:1.6;letter-spacing:.05em}
+.ac-bf .ac-verdict{background:rgba(139,92,246,.08);color:rgba(139,92,246,.8);border:1px solid rgba(139,92,246,.15)}
+.ac-gr .ac-verdict{background:rgba(6,182,212,.08);color:rgba(6,182,212,.8);border:1px solid rgba(6,182,212,.15)}
+.ac-dp .ac-verdict{background:rgba(79,70,229,.08);color:rgba(79,70,229,.9);border:1px solid rgba(79,70,229,.15)}
+.ac-2o .ac-verdict{background:rgba(245,158,11,.08);color:rgba(245,158,11,.8);border:1px solid rgba(245,158,11,.15)}
+.comparison-table{margin-top:64px;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.comp-table{width:100%;border-collapse:collapse}
+.comp-table th{background:var(--bg3);padding:12px 16px;font-family:var(--font-mono);font-size:9px;color:var(--text3);letter-spacing:.2em;text-transform:uppercase;text-align:left;border-bottom:1px solid var(--border)}
+.comp-table td{padding:14px 16px;font-size:.85rem;border-bottom:1px solid var(--border);vertical-align:middle}
+.comp-table tr:last-child td{border-bottom:none}
+.comp-table tr:hover td{background:rgba(255,255,255,.01)}
+.comp-table .algo-name{font-family:var(--font-display);font-weight:600;font-size:.9rem}
+.badge{display:inline-block;font-family:var(--font-mono);font-size:9px;padding:3px 7px;border-radius:2px;letter-spacing:.08em}
+.badge-green{background:rgba(34,197,94,.12);color:#4ADE80;border:1px solid rgba(34,197,94,.2)}
+.badge-yellow{background:rgba(245,158,11,.12);color:var(--amber);border:1px solid rgba(245,158,11,.2)}
+.badge-red{background:rgba(239,68,68,.1);color:#F87171;border:1px solid rgba(239,68,68,.2)}
+.badge-blue{background:rgba(6,182,212,.1);color:var(--cyan);border:1px solid rgba(6,182,212,.2)}
+
+/* APPLICATIONS */
+#applications{background:var(--bg)}
+.app-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:64px}
+.app-tile{border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--bg3);transition:all .3s;cursor:default;position:relative}
+.app-tile:hover{border-color:rgba(6,182,212,.3);transform:translateY(-4px)}
+.app-tile-canvas{width:100%;height:160px;display:block}
+.app-tile-body{padding:20px}
+.app-tile-tag{font-family:var(--font-mono);font-size:9px;color:var(--text3);letter-spacing:.2em;text-transform:uppercase;margin-bottom:8px}
+.app-tile-title{font-family:var(--font-display);font-size:1rem;font-weight:600;margin-bottom:8px}
+.app-tile-desc{font-size:.8rem;color:var(--text3);line-height:1.6}
+
+/* CONCLUSION */
+#conclusion{background:var(--bg);min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center;position:relative;overflow:hidden}
+#conclusion-canvas{position:absolute;inset:0;width:100%;height:100%}
+.conclusion-content{position:relative;z-index:2;max-width:800px;padding:0 48px}
+.conclusion-h2{font-family:var(--font-display);font-size:clamp(2rem,6vw,5rem);font-weight:700;line-height:1;letter-spacing:-.03em;margin-bottom:32px}
+.conclusion-p{font-size:1.05rem;color:var(--text2);max-width:560px;margin:0 auto 48px;line-height:1.8}
+.cta-group{display:flex;gap:16px;justify-content:center;flex-wrap:wrap}
+.cta-outlined{display:inline-flex;align-items:center;gap:8px;font-family:var(--font-mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--cyan);border:1px solid rgba(6,182,212,.4);padding:14px 24px;border-radius:2px;cursor:pointer;transition:all .2s;background:transparent}
+.cta-outlined:hover{background:rgba(6,182,212,.08)}
+.cta-filled{display:inline-flex;align-items:center;gap:8px;font-family:var(--font-mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--bg);background:var(--cyan);border:none;padding:14px 24px;border-radius:2px;cursor:pointer;transition:all .2s}
+.cta-filled:hover{background:#07CCF0}
+
+/* FOOTER */
+footer{padding:20px 48px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+.footer-left{font-family:var(--font-mono);font-size:10px;color:var(--text3);letter-spacing:.1em}
+.footer-right{font-family:var(--font-mono);font-size:10px;color:var(--text3);letter-spacing:.05em}
+
+/* ANIMATIONS */
+.reveal{opacity:0;transform:translateY(40px)}
+.reveal.done{opacity:1;transform:translateY(0);transition:all .8s cubic-bezier(.16,1,.3,1)}
+
+/* MOBILE */
+@media(max-width:768px){
+  nav{padding:16px 20px}
+  .nav-links{display:none}
+  .section-inner{padding:80px 20px}
+  .explainer-grid{grid-template-columns:1fr}
+  .algo-cards{grid-template-columns:1fr 1fr}
+  .app-grid{grid-template-columns:1fr 1fr}
+  .sim-layout{grid-template-columns:1fr}
+  .complexity-grid{grid-template-columns:1fr}
+  body{cursor:auto}
+  #cursor,#cursor-ring{display:none}
+  footer{flex-direction:column;gap:8px;text-align:center;padding:20px}
+}
+@media(max-width:480px){
+  .algo-cards{grid-template-columns:1fr}
+  .app-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<div id="cursor"></div>
+<div id="cursor-ring"></div>
+<div id="noise"></div>
+
+<!-- PRELOADER -->
+<div id="preloader">
+  <canvas class="pl-route-canvas" id="pl-canvas"></canvas>
+  <div class="pl-label">Calculating optimal route</div>
+  <div class="pl-counter" id="pl-count">0%</div>
+  <div class="pl-bar-wrap"><div class="pl-bar" id="pl-bar"></div></div>
+</div>
+
+<!-- NAV -->
+<nav id="nav">
+  <div class="nav-logo">TSP // 01</div>
+  <div class="nav-links">
+    <a href="#explainer">What is TSP</a>
+    <a href="#complexity">Complexity</a>
+    <a href="#simulator">Simulator</a>
+    <a href="#algorithms">Algorithms</a>
+  </div>
+  <a href="#simulator" class="nav-cta">Run Simulator</a>
+</nav>
+
+<!-- HERO -->
+<section id="hero" class="grid-bg">
+  <canvas id="hero-canvas"></canvas>
+  <div class="hero-content">
+    <div class="hero-tag">
+      <span>NP-HARD</span> / Combinatorial Optimization / <span>Graph Theory</span>
+    </div>
+    <h1 class="hero-h1" id="hero-title">
+      THE ROUTE THAT<em>BREAKS COMPUTERS</em>
+    </h1>
+    <p class="hero-sub">A visual journey through the Travelling Salesman Problem — one of the most deceptively simple, impossibly complex challenges in computer science.</p>
+    <a href="#explainer" class="hero-cta">
+      Start Exploring
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8h10M9 4l4 4-4 4"/></svg>
+    </a>
+  </div>
+  <div class="hero-scroll">
+    <span>Scroll</span>
+    <div class="scroll-line"></div>
+  </div>
+</section>
+
+<!-- EXPLAINER -->
+<section id="explainer">
+  <div class="section-inner">
+    <div class="section-tag">01 // What is TSP</div>
+    <h2 class="section-h2">A <span class="accent-cyan">deceptively simple</span> question</h2>
+    <p class="section-lead">Given a set of cities and the distances between them, find the shortest possible route that visits each city exactly once and returns to the starting point.</p>
+    <div class="explainer-grid">
+      <div class="explainer-text">
+        <p style="color:var(--text2);line-height:1.8;margin-bottom:24px">TSP was first formulated in the 1800s, yet it remains one of the most studied problems in computer science. The challenge is not in understanding the goal — it's in the sheer number of possible routes that must be evaluated.</p>
+        <p style="color:var(--text2);line-height:1.8;margin-bottom:32px">A delivery driver visiting 20 cities faces more possible routes than there are atoms in the observable universe. And we need the <em style="color:var(--cyan);font-style:normal">best one</em>.</p>
+        <ul class="callout-list">
+          <li class="callout-item">
+            <div class="callout-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="6"/><path d="M8 5v3l2 2"/></svg></div>
+            <div class="callout-text"><h4>Visit every city once</h4><p>Each location must be included exactly once in the route — no skipping, no repeating.</p></div>
+          </li>
+          <li class="callout-item">
+            <div class="callout-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2l6 12H2z"/></svg></div>
+            <div class="callout-text"><h4>Return to the origin</h4><p>The route must form a complete loop, ending where it began.</p></div>
+          </li>
+          <li class="callout-item">
+            <div class="callout-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 14l4-8 4 4 4-8"/></svg></div>
+            <div class="callout-text"><h4>Minimize total distance</h4><p>Among all valid routes, find the one with the absolute shortest total path length.</p></div>
+          </li>
+        </ul>
+      </div>
+      <div id="tsp-canvas-wrap">
+        <div class="canvas-toolbar">
+          <button class="tool-btn active" id="btn-add" onclick="setTool('add')">+ Add City</button>
+          <button class="tool-btn" id="btn-drag" onclick="setTool('drag')">⊕ Drag</button>
+          <button class="tool-btn" id="btn-remove" onclick="setTool('remove')">× Remove</button>
+          <button class="tool-btn" onclick="resetExplainer()">↺ Reset</button>
+          <button class="tool-btn" onclick="toggleRoute()" id="btn-route">Show Route</button>
+        </div>
+        <canvas id="tsp-canvas" width="560" height="400"></canvas>
+        <div class="canvas-status">
+          <div class="dist-display" id="dist-display">Distance: — </div>
+          <div class="hint-text" id="hint-text">Click canvas to add cities</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- COMPLEXITY -->
+<section id="complexity">
+  <div class="complexity-inner">
+    <div class="section-tag">02 // Why It's Hard</div>
+    <h2 class="section-h2">Why it <span class="accent-amber">explodes</span></h2>
+    <p class="section-lead">Brute force means checking every possible route. The number of routes grows as (n-1)!/2 — and this factorial growth is catastrophically fast.</p>
+    <div class="complexity-grid">
+      <div>
+        <div class="factorial-list" id="factorial-list">
+          <div class="factorial-row" data-cities="5" data-routes="12" data-pct="0.001">
+            <span class="f-cities">5 cities</span>
+            <div class="f-bar-wrap"><div class="f-bar"></div></div>
+            <span class="f-num" data-target="12">12</span>
+          </div>
+          <div class="factorial-row" data-cities="8" data-routes="2520" data-pct="0.005">
+            <span class="f-cities">8 cities</span>
+            <div class="f-bar-wrap"><div class="f-bar"></div></div>
+            <span class="f-num" data-target="2520">2,520</span>
+          </div>
+          <div class="factorial-row" data-cities="10" data-routes="181440" data-pct="0.015">
+            <span class="f-cities">10 cities</span>
+            <div class="f-bar-wrap"><div class="f-bar"></div></div>
+            <span class="f-num" data-target="181440">181,440</span>
+          </div>
+          <div class="factorial-row" data-cities="12" data-routes="19958400" data-pct="0.04">
+            <span class="f-cities">12 cities</span>
+            <div class="f-bar-wrap"><div class="f-bar"></div></div>
+            <span class="f-num" data-target="19958400">19,958,400</span>
+          </div>
+          <div class="factorial-row highlight" data-cities="15" data-routes="43589145600" data-pct="0.2">
+            <span class="f-cities">15 cities</span>
+            <div class="f-bar-wrap"><div class="f-bar"></div></div>
+            <span class="f-num huge" data-target="43589145600">43.6 billion</span>
+          </div>
+          <div class="factorial-row highlight" data-cities="20" data-routes="60822550204" data-pct="0.6">
+            <span class="f-cities">20 cities</span>
+            <div class="f-bar-wrap"><div class="f-bar"></div></div>
+            <span class="f-num huge" data-target="60822550204">60.8 quadrillion</span>
+          </div>
+          <div class="factorial-row highlight" data-cities="25" data-routes="99999" data-pct="1">
+            <span class="f-cities">25 cities</span>
+            <div class="f-bar-wrap"><div class="f-bar"></div></div>
+            <span class="f-num huge">7.75 × 10²³</span>
+          </div>
+        </div>
+        <div class="complexity-formula" style="margin-top:24px">
+          Routes = <span class="highlight-cyan">(n - 1)!</span> / <span class="highlight-amber">2</span><br>
+          At n=20: <span class="highlight-amber">60,822,550,204,416,000</span> possible routes<br>
+          At 1 trillion routes/sec: <span class="highlight-cyan">~70 years</span> to brute force
+        </div>
+      </div>
+      <div>
+        <canvas id="complexity-canvas"></canvas>
+        <p style="font-size:.8rem;color:var(--text3);margin-top:12px;font-family:var(--font-mono);text-align:center;letter-spacing:.05em">Log-scale growth of route permutations</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SIMULATOR -->
+<section id="simulator">
+  <div class="section-inner">
+    <div class="section-tag">03 // Live Simulation</div>
+    <h2 class="section-h2">Run the <span class="accent-cyan">Route Engine</span></h2>
+    <p class="section-lead">Generate a city layout, choose an algorithm, and watch it solve the problem in real time. Step through the logic or let it run.</p>
+    <div class="sim-layout">
+      <div class="sim-controls">
+        <div class="sim-controls-header">Control Panel</div>
+        <div class="control-group">
+          <div class="control-label">City Count</div>
+          <div class="range-wrap">
+            <input type="range" min="4" max="20" value="8" id="city-slider">
+            <span class="range-val" id="city-count-label">8</span>
+          </div>
+        </div>
+        <div class="control-group">
+          <div class="control-label">Speed</div>
+          <div class="speed-wrap">
+            <button class="speed-btn" onclick="setSpeed(2)">0.5×</button>
+            <button class="speed-btn active" onclick="setSpeed(1)">1×</button>
+            <button class="speed-btn" onclick="setSpeed(0.5)">2×</button>
+            <button class="speed-btn" onclick="setSpeed(0.25)">4×</button>
+          </div>
+        </div>
+        <div class="control-group">
+          <div class="control-label">Algorithm</div>
+          <div class="algo-selector">
+            <button class="algo-btn active" onclick="selectAlgo('greedy')" id="algo-greedy">
+              Greedy Nearest Neighbor <span class="algo-tag">O(n²)</span>
+            </button>
+            <button class="algo-btn" onclick="selectAlgo('twoopt')" id="algo-twoopt">
+              2-Opt Heuristic <span class="algo-tag">O(n²)</span>
+            </button>
+            <button class="algo-btn" onclick="selectAlgo('bf')" id="algo-bf">
+              Brute Force <span class="algo-tag">O(n!)</span>
+            </button>
+            <button class="algo-btn" onclick="selectAlgo('dp')" id="algo-dp">
+              Dynamic Programming <span class="algo-tag">O(n²2ⁿ)</span>
+            </button>
+          </div>
+          <div class="warning-note" id="bf-warning">⚠ Brute force limited to ≤10 cities. Reduce city count to use this algorithm.</div>
+        </div>
+        <div class="sim-action-btns">
+          <button class="btn-primary" id="btn-gen" onclick="generateCities()">Generate Cities</button>
+          <button class="btn-primary" id="btn-run" onclick="runAlgorithm()" disabled>Run Algorithm</button>
+          <button class="btn-secondary" id="btn-step" onclick="stepAlgorithm()" disabled>Step Forward</button>
+          <button class="btn-secondary" onclick="resetSim()">Reset</button>
+        </div>
+        <div class="sim-stats">
+          <div class="stat-row"><span class="stat-label">Status</span><span class="stat-val" id="sim-status">Idle</span></div>
+          <div class="stat-row"><span class="stat-label">Best Distance</span><span class="stat-val" id="sim-dist">—</span></div>
+          <div class="stat-row"><span class="stat-label">Steps</span><span class="stat-val" id="sim-steps">0</span></div>
+          <div class="stat-row"><span class="stat-label">Routes Checked</span><span class="stat-val" id="sim-routes">0</span></div>
+        </div>
+      </div>
+      <div class="sim-canvas-wrap">
+        <div class="sim-canvas-overlay">
+          <div class="sim-badge idle" id="status-badge">IDLE</div>
+        </div>
+        <canvas id="sim-canvas"></canvas>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ALGORITHM COMPARISON -->
+<section id="algorithms">
+  <div class="section-inner">
+    <div class="section-tag">04 // Algorithm Analysis</div>
+    <h2 class="section-h2">Four approaches, <span class="accent-violet">one problem</span></h2>
+    <p class="section-lead">Each algorithm represents a different trade-off between speed, accuracy, and computational resources. Understanding these trade-offs is the heart of algorithm design.</p>
+    <div class="algo-cards">
+      <div class="algo-card ac-bf">
+        <div class="ac-tag">Brute Force</div>
+        <div class="ac-title">Exhaustive Search</div>
+        <div class="ac-complexity">O(n!)</div>
+        <canvas class="ac-mini-canvas" id="ac-canvas-bf"></canvas>
+        <div class="ac-props">
+          <div class="ac-prop"><div class="dot"></div>Exact optimal solution</div>
+          <div class="ac-prop"><div class="dot"></div>Exponential time growth</div>
+          <div class="ac-prop"><div class="dot"></div>Unusable beyond ~12 cities</div>
+        </div>
+        <div class="ac-verdict">BEST FOR: Academic proofs, tiny datasets, validation of other algorithms</div>
+      </div>
+      <div class="algo-card ac-gr">
+        <div class="ac-tag">Greedy</div>
+        <div class="ac-title">Nearest Neighbor</div>
+        <div class="ac-complexity">O(n²)</div>
+        <canvas class="ac-mini-canvas" id="ac-canvas-gr"></canvas>
+        <div class="ac-props">
+          <div class="ac-prop"><div class="dot"></div>Fast and intuitive</div>
+          <div class="ac-prop"><div class="dot"></div>~20-25% above optimal</div>
+          <div class="ac-prop"><div class="dot"></div>Good starting baseline</div>
+        </div>
+        <div class="ac-verdict">BEST FOR: Quick estimates, large city counts, first-pass solutions</div>
+      </div>
+      <div class="algo-card ac-dp">
+        <div class="ac-tag">Dynamic Programming</div>
+        <div class="ac-title">Held-Karp</div>
+        <div class="ac-complexity">O(n²2ⁿ)</div>
+        <canvas class="ac-mini-canvas" id="ac-canvas-dp"></canvas>
+        <div class="ac-props">
+          <div class="ac-prop"><div class="dot"></div>Exact optimal solution</div>
+          <div class="ac-prop"><div class="dot"></div>Exponential memory usage</div>
+          <div class="ac-prop"><div class="dot"></div>Practical up to ~20 cities</div>
+        </div>
+        <div class="ac-verdict">BEST FOR: Medium inputs where exact answers are required</div>
+      </div>
+      <div class="algo-card ac-2o">
+        <div class="ac-tag">Heuristic</div>
+        <div class="ac-title">2-Opt Improvement</div>
+        <div class="ac-complexity">O(n²)</div>
+        <canvas class="ac-mini-canvas" id="ac-canvas-2o"></canvas>
+        <div class="ac-props">
+          <div class="ac-prop"><div class="dot"></div>Near-optimal in practice</div>
+          <div class="ac-prop"><div class="dot"></div>Iterative improvement</div>
+          <div class="ac-prop"><div class="dot"></div>Scales to large inputs</div>
+        </div>
+        <div class="ac-verdict">BEST FOR: Real-world logistics, large-scale problems, production use</div>
+      </div>
+    </div>
+    <div class="comparison-table">
+      <table class="comp-table">
+        <thead><tr>
+          <th>Algorithm</th><th>Time Complexity</th><th>Accuracy</th><th>Scalability</th><th>Best Use Case</th>
+        </tr></thead>
+        <tbody>
+          <tr><td class="algo-name" style="color:var(--violet)">Brute Force</td><td><span style="font-family:var(--font-mono);font-size:.8rem;color:var(--text3)">O(n!)</span></td><td><span class="badge badge-green">Exact</span></td><td><span class="badge badge-red">n ≤ 12</span></td><td style="color:var(--text2);font-size:.8rem">Tiny datasets</td></tr>
+          <tr><td class="algo-name" style="color:var(--cyan)">Greedy</td><td><span style="font-family:var(--font-mono);font-size:.8rem;color:var(--text3)">O(n²)</span></td><td><span class="badge badge-yellow">~75-80%</span></td><td><span class="badge badge-green">n ≤ 10,000+</span></td><td style="color:var(--text2);font-size:.8rem">Quick baseline</td></tr>
+          <tr><td class="algo-name" style="color:var(--indigo)">Held-Karp DP</td><td><span style="font-family:var(--font-mono);font-size:.8rem;color:var(--text3)">O(n²·2ⁿ)</span></td><td><span class="badge badge-green">Exact</span></td><td><span class="badge badge-yellow">n ≤ 20</span></td><td style="color:var(--text2);font-size:.8rem">Medium inputs</td></tr>
+          <tr><td class="algo-name" style="color:var(--amber)">2-Opt</td><td><span style="font-family:var(--font-mono);font-size:.8rem;color:var(--text3)">O(n²)</span></td><td><span class="badge badge-blue">~95-99%</span></td><td><span class="badge badge-green">n ≤ 100,000+</span></td><td style="color:var(--text2);font-size:.8rem">Production systems</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- APPLICATIONS -->
+<section id="applications">
+  <div class="section-inner">
+    <div class="section-tag">05 // Real World</div>
+    <h2 class="section-h2">Where TSP <span class="accent-cyan">hides</span></h2>
+    <p class="section-lead">The Travelling Salesman Problem appears everywhere efficiency matters — from chip manufacturing to genome sequencing.</p>
+    <div class="app-grid" id="app-grid">
+      <div class="app-tile"><canvas class="app-tile-canvas" id="app-0"></canvas><div class="app-tile-body"><div class="app-tile-tag">Logistics</div><div class="app-tile-title">Delivery Route Optimization</div><div class="app-tile-desc">FedEx, UPS, and Amazon optimize billions of delivery routes daily. Cutting 1 mile per driver saves $50M/year.</div></div></div>
+      <div class="app-tile"><canvas class="app-tile-canvas" id="app-1"></canvas><div class="app-tile-body"><div class="app-tile-tag">Manufacturing</div><div class="app-tile-title">Circuit Board Drilling</div><div class="app-tile-desc">CNC machines drill thousands of holes per board. TSP optimization minimizes drill head travel time, saving seconds per board — hours per day.</div></div></div>
+      <div class="app-tile"><canvas class="app-tile-canvas" id="app-2"></canvas><div class="app-tile-body"><div class="app-tile-tag">Robotics</div><div class="app-tile-title">Warehouse Automation</div><div class="app-tile-desc">Amazon's Kiva robots navigate warehouse shelves. Optimal pickup sequences reduce travel time and energy consumption.</div></div></div>
+      <div class="app-tile"><canvas class="app-tile-canvas" id="app-3"></canvas><div class="app-tile-body"><div class="app-tile-tag">Bioinformatics</div><div class="app-tile-title">DNA Sequencing</div><div class="app-tile-desc">Fragment assembly in genome sequencing maps to TSP. The "cities" are DNA fragments; the "route" is the assembled sequence.</div></div></div>
+      <div class="app-tile"><canvas class="app-tile-canvas" id="app-4"></canvas><div class="app-tile-body"><div class="app-tile-tag">Astronomy</div><div class="app-tile-title">Telescope Scheduling</div><div class="app-tile-desc">Observatories sequence sky observations to minimize telescope slew time, maximizing scientific output per night.</div></div></div>
+      <div class="app-tile"><canvas class="app-tile-canvas" id="app-5"></canvas><div class="app-tile-body"><div class="app-tile-tag">Supply Chain</div><div class="app-tile-title">School Bus Routing</div><div class="app-tile-desc">Routing school buses to pick up hundreds of students across a city is a daily TSP variant, solved every morning at scale.</div></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- CONCLUSION -->
+<section id="conclusion">
+  <canvas id="conclusion-canvas"></canvas>
+  <div class="conclusion-content">
+    <div class="section-tag" style="justify-content:center;margin-bottom:24px">06 // The Deeper Lesson</div>
+    <h2 class="conclusion-h2">The shortest path is rarely the <span style="color:var(--cyan)">simplest</span> problem.</h2>
+    <p class="conclusion-p">TSP teaches a fundamental truth in computer science: simple questions can hide enormous computational complexity. The challenge isn't just finding an answer — it's choosing the right strategy for the scale of the problem.</p>
+    <div class="cta-group">
+      <button class="cta-filled" onclick="document.getElementById('simulator').scrollIntoView({behavior:'smooth'})">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5,2 14,8 5,14"/></svg>
+        Run the Simulator
+      </button>
+      <button class="cta-outlined" onclick="generateCities();document.getElementById('simulator').scrollIntoView({behavior:'smooth'})">
+        Generate New Problem
+      </button>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="footer-left">TSP // The Impossible Route — Educational Visualization</div>
+  <div class="footer-right" style="font-family:var(--font-mono)">© 2025 · Made with obsession</div>
+</footer>
+
+<script>
+// ─── CURSOR ───────────────────────────────────────────────────────────────────
+const cursor=document.getElementById('cursor'),cursorRing=document.getElementById('cursor-ring');
+let mx=0,my=0,rx=0,ry=0;
+document.addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY;cursor.style.left=mx+'px';cursor.style.top=my+'px'});
+function animateCursor(){rx+=(mx-rx)*.12;ry+=(my-ry)*.12;cursorRing.style.left=rx+'px';cursorRing.style.top=ry+'px';requestAnimationFrame(animateCursor)}
+animateCursor();
+document.querySelectorAll('a,button,canvas,.algo-btn,.tool-btn,.app-tile').forEach(el=>{
+  el.addEventListener('mouseenter',()=>{cursor.style.width='48px';cursor.style.height='48px';cursorRing.style.opacity='0'});
+  el.addEventListener('mouseleave',()=>{cursor.style.width='12px';cursor.style.height='12px';cursorRing.style.opacity='1'});
+});
+
+// ─── NAV SCROLL ───────────────────────────────────────────────────────────────
+window.addEventListener('scroll',()=>{document.getElementById('nav').classList.toggle('scrolled',window.scrollY>50)});
+
+// ─── PRELOADER ────────────────────────────────────────────────────────────────
+const plCanvas=document.getElementById('pl-canvas'),plCtx=plCanvas.getContext('2d');
+plCanvas.width=window.innerWidth;plCanvas.height=window.innerHeight;
+const plCities=Array.from({length:8},()=>({x:Math.random()*plCanvas.width,y:Math.random()*plCanvas.height}));
+let plProgress=0,plRoute=0;
+function drawPreloaderFrame(){
+  plCtx.clearRect(0,0,plCanvas.width,plCanvas.height);
+  plCities.forEach(c=>{
+    plCtx.beginPath();plCtx.arc(c.x,c.y,3,0,Math.PI*2);
+    plCtx.fillStyle='rgba(6,182,212,0.6)';plCtx.fill();
+    plCtx.beginPath();plCtx.arc(c.x,c.y,8,0,Math.PI*2);
+    plCtx.strokeStyle='rgba(6,182,212,0.15)';plCtx.lineWidth=1;plCtx.stroke();
+  });
+  const idx=Math.floor(plRoute)%plCities.length;
+  const next=(idx+1)%plCities.length;
+  const frac=plRoute-Math.floor(plRoute);
+  const cx=plCities[idx].x+(plCities[next].x-plCities[idx].x)*frac;
+  const cy=plCities[idx].y+(plCities[next].y-plCities[idx].y)*frac;
+  for(let i=0;i<plCities.length;i++){
+    const j=(i+1)%plCities.length;
+    plCtx.beginPath();plCtx.moveTo(plCities[i].x,plCities[i].y);plCtx.lineTo(plCities[j].x,plCities[j].y);
+    plCtx.strokeStyle='rgba(6,182,212,0.08)';plCtx.lineWidth=1;plCtx.stroke();
+  }
+  plCtx.beginPath();plCtx.arc(cx,cy,5,0,Math.PI*2);
+  plCtx.fillStyle='var(--cyan)';plCtx.fill();
+}
+let plInt=setInterval(()=>{
+  plProgress+=1.5;plRoute+=0.05;
+  document.getElementById('pl-count').textContent=Math.min(Math.floor(plProgress),100)+'%';
+  document.getElementById('pl-bar').style.width=Math.min(plProgress,100)+'%';
+  drawPreloaderFrame();
+  if(plProgress>=100){
+    clearInterval(plInt);
+    setTimeout(()=>{
+      gsap.to('#preloader',{yPercent:-100,duration:.8,ease:'power3.inOut',onComplete:()=>document.getElementById('preloader').style.display='none'});
+      initAll();
+    },300);
+  }
+},30);
+
+// ─── SCROLL ANIMATIONS ────────────────────────────────────────────────────────
+gsap.registerPlugin(ScrollTrigger);
+function initScrollAnimations(){
+  gsap.utils.toArray('.section-tag,.section-h2,.section-lead,.algo-card,.app-tile,.callout-item,.factorial-row,.ac-title,.ac-complexity,.comparison-table').forEach(el=>{
+    gsap.fromTo(el,{opacity:0,y:50},{opacity:1,y:0,duration:.8,ease:'power3.out',scrollTrigger:{trigger:el,start:'top 88%',toggleActions:'play none none none'}});
+  });
+}
+
+// ─── HERO CANVAS ──────────────────────────────────────────────────────────────
+function initHeroCanvas(){
+  const canvas=document.getElementById('hero-canvas');
+  const ctx=canvas.getContext('2d');
+  canvas.width=window.innerWidth;canvas.height=window.innerHeight;
+  const cities=Array.from({length:18},()=>({
+    x:canvas.width*.1+Math.random()*canvas.width*.8,
+    y:canvas.height*.1+Math.random()*canvas.height*.8,
+    vx:(Math.random()-.5)*.3,vy:(Math.random()-.5)*.3,
+    pulse:Math.random()*Math.PI*2,r:Math.random()*2+2
+  }));
+  let mouseX=canvas.width/2,mouseY=canvas.height/2;
+  canvas.addEventListener('mousemove',e=>{mouseX=e.clientX;mouseY=e.clientY});
+  function getNearestRoute(pts){
+    const n=pts.length,visited=new Set,route=[0];visited.add(0);
+    while(route.length<n){
+      const last=route[route.length-1];let bestD=Infinity,bestJ=-1;
+      for(let j=0;j<n;j++){if(!visited.has(j)){const dx=pts[last].x-pts[j].x,dy=pts[last].y-pts[j].y,d=Math.sqrt(dx*dx+dy*dy);if(d<bestD){bestD=d;bestJ=j}}}
+      route.push(bestJ);visited.add(bestJ);
+    }
+    return route;
+  }
+  let route=getNearestRoute(cities);
+  let t=0;
+  function drawHero(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    t+=0.008;
+    const px=(mouseX/canvas.width-.5)*.04,py=(mouseY/canvas.height-.5)*.04;
+    cities.forEach((c,i)=>{
+      c.x+=c.vx+(mouseX/canvas.width-.5)*.05;
+      c.y+=c.vy+(mouseY/canvas.height-.5)*.05;
+      if(c.x<50||c.x>canvas.width-50)c.vx*=-1;
+      if(c.y<50||c.y>canvas.height-50)c.vy*=-1;
+      c.pulse+=0.03;
+      const glow=0.5+0.5*Math.sin(c.pulse);
+      const grad=ctx.createRadialGradient(c.x,c.y,0,c.x,c.y,20);
+      grad.addColorStop(0,`rgba(6,182,212,${0.4*glow})`);
+      grad.addColorStop(1,'rgba(6,182,212,0)');
+      ctx.beginPath();ctx.arc(c.x,c.y,20,0,Math.PI*2);ctx.fillStyle=grad;ctx.fill();
+      ctx.beginPath();ctx.arc(c.x,c.y,c.r,0,Math.PI*2);
+      ctx.fillStyle=i===0?'#F59E0B':'#06B6D4';ctx.fill();
+    });
+    for(let i=0;i<route.length;i++){
+      const a=cities[route[i]],b=cities[route[(i+1)%route.length]];
+      const progress=(t*0.5+i/route.length)%1;
+      const cx=(a.x+b.x)/2,cy=(a.y+b.y)/2-40;
+      ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.quadraticCurveTo(cx,cy,b.x,b.y);
+      ctx.strokeStyle='rgba(79,70,229,0.25)';ctx.lineWidth=1;ctx.stroke();
+      const px2=lerp2(a.x,cx,b.x,progress),py2=lerp2(a.y,cy,b.y,progress);
+      ctx.beginPath();ctx.arc(px2,py2,3,0,Math.PI*2);
+      ctx.fillStyle=`rgba(6,182,212,${0.8*(1-Math.abs(progress-.5)*2)})`;ctx.fill();
+    }
+    requestAnimationFrame(drawHero);
+  }
+  function lerp2(a,c,b,t){return (1-t)*(1-t)*a+2*(1-t)*t*c+t*t*b}
+  drawHero();
+}
+
+// ─── EXPLAINER CANVAS ─────────────────────────────────────────────────────────
+let explCities=[],explTool='add',explShowRoute=false,explDragging=-1;
+const explCanvas=document.getElementById('tsp-canvas');
+const explCtx=explCanvas.getContext('2d');
+explCanvas.width=560;explCanvas.height=400;
+function initExplainer(){
+  explCities=[{x:100,y:200,name:'A'},{x:200,y:80,name:'B'},{x:350,y:120,name:'C'},{x:460,y:200,name:'D'},{x:380,y:320,name:'E'},{x:180,y:320,name:'F'}];
+  drawExplainer();
+}
+function setTool(t){
+  explTool=t;
+  ['add','drag','remove'].forEach(n=>document.getElementById('btn-'+n)?.classList.remove('active'));
+  document.getElementById('btn-'+t)?.classList.add('active');
+  explCanvas.style.cursor=t==='drag'?'move':t==='remove'?'not-allowed':'crosshair';
+}
+function toggleRoute(){
+  explShowRoute=!explShowRoute;
+  document.getElementById('btn-route').textContent=explShowRoute?'Hide Route':'Show Route';
+  if(explShowRoute)document.getElementById('btn-route').classList.add('active');
+  else document.getElementById('btn-route').classList.remove('active');
+  drawExplainer();
+}
+function getExplRoute(){
+  if(explCities.length<2)return[];
+  const n=explCities.length,visited=new Set,route=[0];visited.add(0);
+  while(route.length<n){const last=route[route.length-1];let bd=Infinity,bj=-1;for(let j=0;j<n;j++){if(!visited.has(j)){const dx=explCities[last].x-explCities[j].x,dy=explCities[last].y-explCities[j].y,d=Math.sqrt(dx*dx+dy*dy);if(d<bd){bd=d;bj=j}}}route.push(bj);visited.add(bj);}
+  return route;
+}
+function routeDist(route,cities){
+  let d=0;for(let i=0;i<route.length;i++){const a=cities[route[i]],b=cities[route[(i+1)%route.length]];d+=Math.sqrt((a.x-b.x)**2+(a.y-b.y)**2)}return d;
+}
+function drawExplainer(){
+  explCtx.clearRect(0,0,explCanvas.width,explCanvas.height);
+  explCtx.fillStyle='#0A0C14';explCtx.fillRect(0,0,explCanvas.width,explCanvas.height);
+  for(let x=0;x<explCanvas.width;x+=40){explCtx.beginPath();explCtx.moveTo(x,0);explCtx.lineTo(x,explCanvas.height);explCtx.strokeStyle='rgba(148,163,184,0.05)';explCtx.lineWidth=1;explCtx.stroke()}
+  for(let y=0;y<explCanvas.height;y+=40){explCtx.beginPath();explCtx.moveTo(0,y);explCtx.lineTo(explCanvas.width,y);explCtx.strokeStyle='rgba(148,163,184,0.05)';explCtx.lineWidth=1;explCtx.stroke()}
+  if(explShowRoute&&explCities.length>2){
+    const route=getExplRoute();
+    for(let i=0;i<route.length;i++){
+      const a=explCities[route[i]],b=explCities[route[(i+1)%route.length]];
+      explCtx.beginPath();explCtx.moveTo(a.x,a.y);explCtx.lineTo(b.x,b.y);
+      explCtx.strokeStyle='rgba(79,70,229,0.5)';explCtx.lineWidth=2;explCtx.stroke();
+      const mx=(a.x+b.x)/2,my2=(a.y+b.y)/2,ang=Math.atan2(b.y-a.y,b.x-a.x);
+      explCtx.save();explCtx.translate(mx,my2);explCtx.rotate(ang);
+      explCtx.beginPath();explCtx.moveTo(-5,-4);explCtx.lineTo(0,0);explCtx.lineTo(-5,4);
+      explCtx.strokeStyle='rgba(6,182,212,0.7)';explCtx.lineWidth=1.5;explCtx.stroke();
+      explCtx.restore();
+    }
+    const d=routeDist(route,explCities);
+    document.getElementById('dist-display').textContent=`Distance: ${Math.round(d)} units`;
+    document.getElementById('hint-text').textContent=`${explCities.length} cities · Nearest neighbor route`;
+  } else {
+    document.getElementById('dist-display').textContent='Distance: —';
+    document.getElementById('hint-text').textContent=explCities.length<3?'Add more cities to see a route':'Click "Show Route" to visualize';
+  }
+  explCities.forEach((c,i)=>{
+    const isStart=i===0;
+    const grd=explCtx.createRadialGradient(c.x,c.y,0,c.x,c.y,18);
+    grd.addColorStop(0,isStart?'rgba(245,158,11,0.3)':'rgba(6,182,212,0.2)');
+    grd.addColorStop(1,'rgba(0,0,0,0)');
+    explCtx.beginPath();explCtx.arc(c.x,c.y,18,0,Math.PI*2);explCtx.fillStyle=grd;explCtx.fill();
+    explCtx.beginPath();explCtx.arc(c.x,c.y,6,0,Math.PI*2);
+    explCtx.fillStyle=isStart?'#F59E0B':'#06B6D4';explCtx.fill();
+    if(isStart){explCtx.beginPath();explCtx.arc(c.x,c.y,10,0,Math.PI*2);explCtx.strokeStyle='rgba(245,158,11,0.5)';explCtx.lineWidth=1;explCtx.stroke();}
+    explCtx.fillStyle='#F8FAFC';explCtx.font='bold 11px JetBrains Mono,monospace';
+    explCtx.textAlign='center';explCtx.textBaseline='middle';
+    explCtx.fillText(c.name||String.fromCharCode(65+i),c.x,c.y-18);
+  });
+}
+explCanvas.addEventListener('click',e=>{
+  if(explDragging>=0)return;
+  const r=explCanvas.getBoundingClientRect();
+  const sx=explCanvas.width/explCanvas.offsetWidth,sy=explCanvas.height/explCanvas.offsetHeight;
+  const x=(e.clientX-r.left)*sx,y=(e.clientY-r.top)*sy;
+  if(explTool==='add'&&explCities.length<12){
+    explCities.push({x,y,name:String.fromCharCode(65+explCities.length)});drawExplainer();
+  } else if(explTool==='remove'){
+    let closest=-1,minD=400;
+    explCities.forEach((c,i)=>{const d=(c.x-x)**2+(c.y-y)**2;if(d<minD){minD=d;closest=i}});
+    if(closest>=0){explCities.splice(closest,1);drawExplainer();}
+  }
+});
+explCanvas.addEventListener('mousedown',e=>{
+  if(explTool!=='drag')return;
+  const r=explCanvas.getBoundingClientRect();
+  const sx=explCanvas.width/explCanvas.offsetWidth,sy=explCanvas.height/explCanvas.offsetHeight;
+  const x=(e.clientX-r.left)*sx,y=(e.clientY-r.top)*sy;
+  explCities.forEach((c,i)=>{if((c.x-x)**2+(c.y-y)**2<400)explDragging=i});
+});
+explCanvas.addEventListener('mousemove',e=>{
+  if(explDragging<0)return;
+  const r=explCanvas.getBoundingClientRect();
+  const sx=explCanvas.width/explCanvas.offsetWidth,sy=explCanvas.height/explCanvas.offsetHeight;
+  explCities[explDragging].x=(e.clientX-r.left)*sx;
+  explCities[explDragging].y=(e.clientY-r.top)*sy;
+  drawExplainer();
+});
+explCanvas.addEventListener('mouseup',()=>{explDragging=-1});
+function resetExplainer(){explCities=[];explShowRoute=false;document.getElementById('btn-route').textContent='Show Route';document.getElementById('btn-route').classList.remove('active');drawExplainer();}
+
+// ─── COMPLEXITY CANVAS ────────────────────────────────────────────────────────
+function initComplexityCanvas(){
+  const canvas=document.getElementById('complexity-canvas');
+  if(!canvas)return;
+  canvas.width=canvas.offsetWidth||500;canvas.height=400;
+  const ctx=canvas.getContext('2d');
+  const data=[
+    {n:3,routes:1},{n:4,routes:3},{n:5,routes:12},{n:6,routes:60},{n:7,routes:360},
+    {n:8,routes:2520},{n:9,routes:20160},{n:10,routes:181440},{n:11,routes:1814400},
+    {n:12,routes:19958400},{n:13,routes:239500800},{n:15,routes:43589145600},{n:18,routes:1.71e13},{n:20,routes:6.08e16}
+  ];
+  function drawComplexity(progress){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle='#0A0C14';ctx.fillRect(0,0,canvas.width,canvas.height);
+    const pad={l:60,r:20,t:20,b:40};
+    const pw=canvas.width-pad.l-pad.r,ph=canvas.height-pad.t-pad.b;
+    const maxLog=Math.log10(data[data.length-1].routes);
+    const toX=(i)=>pad.l+pw*i/(data.length-1);
+    const toY=(v)=>pad.t+ph*(1-Math.log10(Math.max(v,1))/maxLog);
+    ctx.beginPath();ctx.moveTo(pad.l,pad.t);ctx.lineTo(pad.l,pad.t+ph);ctx.lineTo(pad.l+pw,pad.t+ph);
+    ctx.strokeStyle='rgba(148,163,184,0.2)';ctx.lineWidth=1;ctx.stroke();
+    for(let i=0;i<=6;i++){
+      const y=pad.t+ph*i/6;ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(pad.l+pw,y);
+      ctx.strokeStyle='rgba(148,163,184,0.07)';ctx.lineWidth=1;ctx.stroke();
+    }
+    const cnt=Math.ceil(data.length*progress);
+    if(cnt<2)return;
+    const grad=ctx.createLinearGradient(pad.l,0,pad.l+pw,0);
+    grad.addColorStop(0,'#06B6D4');grad.addColorStop(0.6,'#8B5CF6');grad.addColorStop(1,'#F59E0B');
+    ctx.beginPath();
+    for(let i=0;i<cnt;i++){const x=toX(i),y=toY(data[i].routes);i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);}
+    ctx.strokeStyle=grad;ctx.lineWidth=2;ctx.stroke();
+    ctx.lineTo(toX(cnt-1),pad.t+ph);ctx.lineTo(pad.l,pad.t+ph);
+    const fillGrad=ctx.createLinearGradient(0,pad.t,0,pad.t+ph);
+    fillGrad.addColorStop(0,'rgba(139,92,246,0.2)');fillGrad.addColorStop(1,'rgba(6,182,212,0.02)');
+    ctx.fillStyle=fillGrad;ctx.fill();
+    data.slice(0,cnt).forEach((d,i)=>{
+      const x=toX(i),y=toY(d.routes);
+      const isLarge=d.n>=15;
+      ctx.beginPath();ctx.arc(x,y,isLarge?5:3,0,Math.PI*2);
+      ctx.fillStyle=isLarge?'#F59E0B':'#06B6D4';ctx.fill();
+      if(d.n===5||d.n===10||d.n===15||d.n===20){
+        ctx.fillStyle='rgba(148,163,184,0.8)';ctx.font='10px JetBrains Mono,monospace';
+        ctx.textAlign='center';ctx.fillText(`n=${d.n}`,x,y-10);
+      }
+    });
+    for(let i=0;i<=6;i++){
+      const logVal=maxLog*i/6;const val=Math.pow(10,logVal);
+      const y=pad.t+ph*(1-i/6);
+      ctx.fillStyle='rgba(148,163,184,0.5)';ctx.font='9px JetBrains Mono,monospace';ctx.textAlign='right';
+      ctx.fillText(val>1e12?'10^'+Math.round(logVal):Math.round(val).toLocaleString(),pad.l-5,y+3);
+    }
+  }
+  let complexProgress=0;
+  ScrollTrigger.create({trigger:'#complexity',start:'top 60%',onEnter:()=>{
+    let p=0;const iv=setInterval(()=>{p+=.03;drawComplexity(Math.min(p,1));if(p>=1)clearInterval(iv)},30);
+    document.querySelectorAll('.f-bar').forEach((bar,i)=>{
+      setTimeout(()=>{const pct=parseFloat(bar.parentElement.parentElement.dataset.pct||0)*100;bar.style.width=pct+'%'},i*100);
+    });
+  }});
+  drawComplexity(0);
+}
+
+// ─── SIMULATOR ────────────────────────────────────────────────────────────────
+let simCities=[],simRoute=[],simAlgo='greedy',simSpeed=1,simRunning=false,simSteps=0,simRouteCount=0,simBestDist=Infinity,simAnimFrame=null,simStepQueue=[],simStepIdx=0,simCurrentRoute=[];
+const simCanvas=document.getElementById('sim-canvas');
+const simCtx=simCanvas.getContext('2d');
+function resizeSimCanvas(){simCanvas.width=simCanvas.offsetWidth||800;simCanvas.height=Math.min(simCanvas.offsetWidth*.6,500);}
+resizeSimCanvas();
+
+function dist(a,b){return Math.sqrt((a.x-b.x)**2+(a.y-b.y)**2)}
+function routeDist2(route,cities){let d=0;for(let i=0;i<route.length;i++){d+=dist(cities[route[i]],cities[route[(i+1)%route.length]])}return d}
+function generateCities(){
+  const n=parseInt(document.getElementById('city-slider').value);
+  const pad=60;simCities=Array.from({length:n},()=>({x:pad+Math.random()*(simCanvas.width-pad*2),y:pad+Math.random()*(simCanvas.height-pad*2)}));
+  simRoute=[];simRunning=false;simSteps=0;simRouteCount=0;simBestDist=Infinity;simStepQueue=[];simStepIdx=0;simCurrentRoute=[];
+  document.getElementById('sim-status').textContent='Ready';
+  document.getElementById('sim-dist').textContent='—';
+  document.getElementById('sim-steps').textContent='0';
+  document.getElementById('sim-routes').textContent='0';
+  document.getElementById('btn-run').disabled=false;
+  document.getElementById('btn-step').disabled=false;
+  document.getElementById('status-badge').className='sim-badge idle';document.getElementById('status-badge').textContent='READY';
+  drawSimCanvas();
+}
+function selectAlgo(a){
+  simAlgo=a;
+  document.querySelectorAll('.algo-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('algo-'+a)?.classList.add('active');
+  const warning=document.getElementById('bf-warning');
+  const n=parseInt(document.getElementById('city-slider').value);
+  warning.style.display=(a==='bf'&&n>10)?'block':'none';
+}
+function setSpeed(s){simSpeed=s;document.querySelectorAll('.speed-btn').forEach(b=>b.classList.remove('active'));event.target.classList.add('active')}
+function updateStats(){
+  document.getElementById('sim-dist').textContent=simBestDist<Infinity?Math.round(simBestDist):'—';
+  document.getElementById('sim-steps').textContent=simSteps;
+  document.getElementById('sim-routes').textContent=simRouteCount.toLocaleString();
+}
+function greedyTSP(cities){
+  const steps=[],n=cities.length,visited=new Set,route=[0];visited.add(0);steps.push({route:[...route],phase:'start'});
+  while(route.length<n){
+    const last=route[route.length-1];let bd=Infinity,bj=-1;
+    for(let j=0;j<n;j++){if(!visited.has(j)){const d=dist(cities[last],cities[j]);if(d<bd){bd=d;bj=j}}}
+    route.push(bj);visited.add(bj);steps.push({route:[...route],phase:'extend',checking:bj});
+  }
+  steps.push({route:[...route,route[0]].slice(0,-1),phase:'complete'});
+  return steps;
+}
+function twoOptTSP(cities){
+  const n=cities.length;
+  let route=Array.from({length:n},(_,i)=>i);
+  const steps=[{route:[...route],phase:'init'}];
+  let improved=true,iter=0;
+  while(improved&&iter<100){
+    improved=false;iter++;
+    for(let i=1;i<n-1;i++){
+      for(let j=i+1;j<n;j++){
+        const newRoute=[...route.slice(0,i),...route.slice(i,j+1).reverse(),...route.slice(j+1)];
+        if(routeDist2(newRoute,cities)<routeDist2(route,cities)){
+          route=newRoute;improved=true;
+          steps.push({route:[...route],phase:'swap',i,j});
+        }
+      }
+    }
+  }
+  steps.push({route:[...route],phase:'complete'});
+  return steps;
+}
+function bfTSP(cities){
+  const n=cities.length;if(n>10)return[];
+  const steps=[],perm=(arr)=>{if(arr.length<=1)return[arr];const r=[];arr.forEach((v,i)=>{const rest=[...arr.slice(0,i),...arr.slice(i+1)];perm(rest).forEach(p=>r.push([v,...p]))});return r};
+  const indices=Array.from({length:n-1},(_,i)=>i+1),all=perm(indices).slice(0,Math.min(500,perm(indices).length));
+  let best=null,bestD=Infinity;
+  all.forEach(p=>{const route=[0,...p];const d=routeDist2(route,cities);if(d<bestD){bestD=d;best=route;steps.push({route:[...route],phase:'candidate',dist:d})}});
+  steps.push({route:[...best],phase:'complete'});
+  return steps;
+}
+function runAlgorithm(){
+  if(!simCities.length)return generateCities();
+  simRunning=true;simSteps=0;simRouteCount=0;simBestDist=Infinity;simStepIdx=0;
+  document.getElementById('sim-status').textContent='Running';
+  document.getElementById('status-badge').className='sim-badge running';document.getElementById('status-badge').textContent='RUNNING';
+  if(simAlgo==='greedy')simStepQueue=greedyTSP(simCities);
+  else if(simAlgo==='twoopt')simStepQueue=twoOptTSP(simCities);
+  else if(simAlgo==='bf'){
+    const n=parseInt(document.getElementById('city-slider').value);
+    if(n>10){alert('Brute force requires ≤10 cities. Reduce city count.');return;}
+    simStepQueue=bfTSP(simCities);
+  } else simStepQueue=greedyTSP(simCities);
+  animateSteps();
+}
+function stepAlgorithm(){
+  if(!simStepQueue.length){runAlgorithm();return}
+  if(simStepIdx<simStepQueue.length){processStep(simStepQueue[simStepIdx++]);}
+}
+function processStep(step){
+  simCurrentRoute=step.route||[];simSteps++;simRouteCount++;
+  const d=routeDist2(simCurrentRoute,simCities);
+  if(d<simBestDist){simBestDist=d;simRoute=[...simCurrentRoute];}
+  updateStats();drawSimCanvas();
+}
+function animateSteps(){
+  if(!simRunning||simStepIdx>=simStepQueue.length){
+    simRunning=false;simRoute=simCurrentRoute.length?simCurrentRoute:simRoute;
+    document.getElementById('sim-status').textContent='Complete';
+    document.getElementById('status-badge').className='sim-badge done';document.getElementById('status-badge').textContent='DONE';
+    drawSimCanvas();updateStats();return;
+  }
+  const delay=simSpeed*80;
+  processStep(simStepQueue[simStepIdx++]);
+  setTimeout(animateSteps,delay);
+}
+function resetSim(){simCities=[];simRoute=[];simRunning=false;simStepQueue=[];simStepIdx=0;simCurrentRoute=[];simBestDist=Infinity;simSteps=0;simRouteCount=0;document.getElementById('btn-run').disabled=true;document.getElementById('btn-step').disabled=true;document.getElementById('sim-status').textContent='Idle';document.getElementById('sim-dist').textContent='—';document.getElementById('sim-steps').textContent='0';document.getElementById('sim-routes').textContent='0';document.getElementById('status-badge').className='sim-badge idle';document.getElementById('status-badge').textContent='IDLE';drawSimCanvas();}
+function drawSimCanvas(){
+  simCtx.clearRect(0,0,simCanvas.width,simCanvas.height);
+  simCtx.fillStyle='#05060A';simCtx.fillRect(0,0,simCanvas.width,simCanvas.height);
+  for(let x=0;x<simCanvas.width;x+=40){simCtx.beginPath();simCtx.moveTo(x,0);simCtx.lineTo(x,simCanvas.height);simCtx.strokeStyle='rgba(148,163,184,0.04)';simCtx.lineWidth=1;simCtx.stroke()}
+  for(let y=0;y<simCanvas.height;y+=40){simCtx.beginPath();simCtx.moveTo(0,y);simCtx.lineTo(simCanvas.width,y);simCtx.strokeStyle='rgba(148,163,184,0.04)';simCtx.lineWidth=1;simCtx.stroke()}
+  if(simCurrentRoute.length>1){
+    for(let i=0;i<simCurrentRoute.length;i++){
+      const a=simCities[simCurrentRoute[i]],b=simCities[simCurrentRoute[(i+1)%simCurrentRoute.length]];
+      if(!a||!b)continue;
+      simCtx.beginPath();simCtx.moveTo(a.x,a.y);simCtx.lineTo(b.x,b.y);
+      simCtx.strokeStyle='rgba(79,70,229,0.5)';simCtx.lineWidth=1.5;simCtx.stroke();
+    }
+  }
+  if(simRoute.length>1){
+    for(let i=0;i<simRoute.length;i++){
+      const a=simCities[simRoute[i]],b=simCities[simRoute[(i+1)%simRoute.length]];
+      if(!a||!b)continue;
+      simCtx.beginPath();simCtx.moveTo(a.x,a.y);simCtx.lineTo(b.x,b.y);
+      simCtx.strokeStyle='rgba(6,182,212,0.8)';simCtx.lineWidth=2;simCtx.stroke();
+    }
+  }
+  simCities.forEach((c,i)=>{
+    const isStart=i===0,isInRoute=simRoute.includes(i)||simCurrentRoute.includes(i);
+    const grd=simCtx.createRadialGradient(c.x,c.y,0,c.x,c.y,20);
+    grd.addColorStop(0,isStart?'rgba(245,158,11,0.4)':isInRoute?'rgba(6,182,212,0.25)':'rgba(148,163,184,0.1)');
+    grd.addColorStop(1,'transparent');
+    simCtx.beginPath();simCtx.arc(c.x,c.y,20,0,Math.PI*2);simCtx.fillStyle=grd;simCtx.fill();
+    simCtx.beginPath();simCtx.arc(c.x,c.y,isStart?7:5,0,Math.PI*2);
+    simCtx.fillStyle=isStart?'#F59E0B':isInRoute?'#06B6D4':'rgba(148,163,184,0.5)';simCtx.fill();
+    if(simCities.length<=15){
+      simCtx.fillStyle='rgba(248,250,252,0.7)';simCtx.font='9px JetBrains Mono,monospace';
+      simCtx.textAlign='center';simCtx.fillText(String.fromCharCode(65+i),c.x,c.y-12);
+    }
+  });
+  if(!simCities.length){
+    simCtx.fillStyle='rgba(148,163,184,0.2)';simCtx.font='14px Inter,sans-serif';
+    simCtx.textAlign='center';simCtx.textBaseline='middle';
+    simCtx.fillText('Click "Generate Cities" to begin',simCanvas.width/2,simCanvas.height/2);
+  }
+}
+document.getElementById('city-slider').addEventListener('input',e=>{
+  document.getElementById('city-count-label').textContent=e.target.value;
+  const warning=document.getElementById('bf-warning');
+  warning.style.display=(simAlgo==='bf'&&parseInt(e.target.value)>10)?'block':'none';
+});
+
+// ─── ALGORITHM MINI CANVASES ──────────────────────────────────────────────────
+function drawMiniRoute(canvasId,color,style){
+  const c=document.getElementById(canvasId);if(!c)return;
+  c.width=c.offsetWidth||200;c.height=100;
+  const ctx=c.getContext('2d');
+  const pts=Array.from({length:6},(_,i)=>({x:15+Math.random()*(c.width-30),y:10+Math.random()*80}));
+  ctx.fillStyle='#05060A';ctx.fillRect(0,0,c.width,c.height);
+  if(style==='bf'){
+    for(let i=0;i<pts.length;i++)for(let j=i+1;j<pts.length;j++){
+      ctx.beginPath();ctx.moveTo(pts[i].x,pts[i].y);ctx.lineTo(pts[j].x,pts[j].y);
+      ctx.strokeStyle='rgba(139,92,246,0.15)';ctx.lineWidth=1;ctx.stroke();
+    }
+  }
+  const n=pts.length,visited=new Set,route=[0];visited.add(0);
+  while(route.length<n){const last=route[route.length-1];let bd=Infinity,bj=-1;for(let j=0;j<n;j++){if(!visited.has(j)){const dx=pts[last].x-pts[j].x,dy=pts[last].y-pts[j].y,d=Math.sqrt(dx*dx+dy*dy);if(d<bd){bd=d;bj=j}}}route.push(bj);visited.add(bj);}
+  for(let i=0;i<route.length;i++){
+    const a=pts[route[i]],b=pts[route[(i+1)%route.length]];
+    ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
+    ctx.strokeStyle=color+'99';ctx.lineWidth=1.5;ctx.stroke();
+  }
+  pts.forEach((p,i)=>{ctx.beginPath();ctx.arc(p.x,p.y,3,0,Math.PI*2);ctx.fillStyle=i===0?'#F59E0B':color;ctx.fill();});
+  let animT=0;
+  function animMini(){
+    animT+=0.015;
+    const seg=Math.floor(animT)%route.length;
+    const frac=animT-Math.floor(animT);
+    const a=pts[route[seg]],b=pts[route[(seg+1)%route.length]];
+    const px=a.x+(b.x-a.x)*frac,py=a.y+(b.y-a.y)*frac;
+    ctx.fillStyle='#05060A';ctx.fillRect(0,0,c.width,c.height);
+    if(style==='bf'){for(let i=0;i<pts.length;i++)for(let j=i+1;j<pts.length;j++){ctx.beginPath();ctx.moveTo(pts[i].x,pts[i].y);ctx.lineTo(pts[j].x,pts[j].y);ctx.strokeStyle='rgba(139,92,246,0.12)';ctx.lineWidth=1;ctx.stroke();}}
+    for(let i=0;i<route.length;i++){const a2=pts[route[i]],b2=pts[route[(i+1)%route.length]];ctx.beginPath();ctx.moveTo(a2.x,a2.y);ctx.lineTo(b2.x,b2.y);ctx.strokeStyle=color+'55';ctx.lineWidth=1.5;ctx.stroke();}
+    ctx.beginPath();ctx.arc(px,py,4,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();
+    pts.forEach((p,i)=>{ctx.beginPath();ctx.arc(p.x,p.y,3,0,Math.PI*2);ctx.fillStyle=i===0?'#F59E0B':color+'cc';ctx.fill();});
+    requestAnimationFrame(animMini);
+  }
+  animMini();
+}
+
+// ─── APP TILE CANVASES ────────────────────────────────────────────────────────
+function drawAppTile(canvasId,theme){
+  const c=document.getElementById(canvasId);if(!c)return;
+  c.width=c.offsetWidth||300;c.height=160;
+  const ctx=c.getContext('2d');
+  const n=8,pts=Array.from({length:n},()=>({x:20+Math.random()*(c.width-40),y:20+Math.random()*(c.height-40)}));
+  const colors=['#06B6D4','#4F46E5','#8B5CF6','#F59E0B','#06B6D4','#8B5CF6'];
+  const col=colors[parseInt(canvasId.split('-')[1])%colors.length];
+  function drawFrame(t){
+    ctx.fillStyle='#05060A';ctx.fillRect(0,0,c.width,c.height);
+    const seg=Math.floor(t)%n,frac=t-Math.floor(t);
+    const route=Array.from({length:n},(_,i)=>i);
+    for(let i=0;i<route.length;i++){const a=pts[route[i]],b=pts[route[(i+1)%n]];ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.strokeStyle=col+'33';ctx.lineWidth=1;ctx.stroke();}
+    const a2=pts[route[seg]],b2=pts[route[(seg+1)%n]];
+    const px=a2.x+(b2.x-a2.x)*frac,py=a2.y+(b2.y-a2.y)*frac;
+    const grd=ctx.createRadialGradient(px,py,0,px,py,30);
+    grd.addColorStop(0,col+'40');grd.addColorStop(1,'transparent');
+    ctx.beginPath();ctx.arc(px,py,30,0,Math.PI*2);ctx.fillStyle=grd;ctx.fill();
+    ctx.beginPath();ctx.arc(px,py,4,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();
+    pts.forEach(p=>{ctx.beginPath();ctx.arc(p.x,p.y,2.5,0,Math.PI*2);ctx.fillStyle=col+'88';ctx.fill();});
+  }
+  let t=0;function loop(){t+=0.02;drawFrame(t);requestAnimationFrame(loop)}loop();
+}
+
+// ─── CONCLUSION CANVAS ────────────────────────────────────────────────────────
+function initConclusionCanvas(){
+  const canvas=document.getElementById('conclusion-canvas');
+  const ctx=canvas.getContext('2d');
+  canvas.width=window.innerWidth;canvas.height=window.innerHeight;
+  const n=12,pts=Array.from({length:n},(_, i)=>{
+    const angle=(i/n)*Math.PI*2;const r=Math.min(canvas.width,canvas.height)*.3;
+    return{x:canvas.width/2+r*Math.cos(angle),y:canvas.height/2+r*Math.sin(angle),pulse:Math.random()*Math.PI*2}
+  });
+  let t=0,phase=0;
+  function draw(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);t+=0.008;
+    if(t>10)phase=1;
+    pts.forEach(p=>p.pulse+=0.03);
+    for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){
+      ctx.beginPath();ctx.moveTo(pts[i].x,pts[i].y);ctx.lineTo(pts[j].x,pts[j].y);
+      ctx.strokeStyle='rgba(79,70,229,0.06)';ctx.lineWidth=1;ctx.stroke();
+    }
+    const seg=Math.floor(t)%n,frac=t-Math.floor(t);
+    const route=Array.from({length:n},(_,i)=>i);
+    for(let i=0;i<seg;i++){
+      const a=pts[route[i]],b=pts[route[(i+1)%n]];
+      ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
+      ctx.strokeStyle='rgba(6,182,212,0.5)';ctx.lineWidth=2;ctx.stroke();
+    }
+    if(seg<n){
+      const a2=pts[route[seg]],b2=pts[route[(seg+1)%n]];
+      const px=a2.x+(b2.x-a2.x)*frac,py=a2.y+(b2.y-a2.y)*frac;
+      const grd=ctx.createRadialGradient(px,py,0,px,py,40);
+      grd.addColorStop(0,'rgba(6,182,212,0.3)');grd.addColorStop(1,'transparent');
+      ctx.beginPath();ctx.arc(px,py,40,0,Math.PI*2);ctx.fillStyle=grd;ctx.fill();
+      ctx.beginPath();ctx.arc(px,py,5,0,Math.PI*2);ctx.fillStyle='#06B6D4';ctx.fill();
+    }
+    pts.forEach((p,i)=>{
+      const glow=0.5+0.5*Math.sin(p.pulse);
+      const grd=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,25);
+      grd.addColorStop(0,`rgba(139,92,246,${0.4*glow})`);grd.addColorStop(1,'transparent');
+      ctx.beginPath();ctx.arc(p.x,p.y,25,0,Math.PI*2);ctx.fillStyle=grd;ctx.fill();
+      ctx.beginPath();ctx.arc(p.x,p.y,4,0,Math.PI*2);ctx.fillStyle='#8B5CF6';ctx.fill();
+    });
+    requestAnimationFrame(draw);
+  }
+  draw();
+}
+
+// ─── GSAP HERO ANIMATION ──────────────────────────────────────────────────────
+function initHeroAnim(){
+  const title=document.getElementById('hero-title');
+  gsap.from('.hero-tag',{opacity:0,y:20,duration:.8,delay:.3,ease:'power3.out'});
+  gsap.from('#hero-title',{opacity:0,y:60,duration:1,delay:.5,ease:'power3.out'});
+  gsap.from('.hero-sub',{opacity:0,y:40,duration:.8,delay:.8,ease:'power3.out'});
+  gsap.from('.hero-cta',{opacity:0,y:20,duration:.6,delay:1.1,ease:'power3.out'});
+  gsap.from('.hero-scroll',{opacity:0,duration:.6,delay:1.4,ease:'power3.out'});
+}
+
+// ─── MAIN INIT ────────────────────────────────────────────────────────────────
+function initAll(){
+  initHeroCanvas();
+  initHeroAnim();
+  initExplainer();
+  initComplexityCanvas();
+  drawSimCanvas();
+  initScrollAnimations();
+  initConclusionCanvas();
+  setTimeout(()=>{
+    drawMiniRoute('ac-canvas-bf','#8B5CF6','bf');
+    drawMiniRoute('ac-canvas-gr','#06B6D4','greedy');
+    drawMiniRoute('ac-canvas-dp','#4F46E5','dp');
+    drawMiniRoute('ac-canvas-2o','#F59E0B','2opt');
+    for(let i=0;i<6;i++)drawAppTile('app-'+i,'');
+  },500);
+  window.addEventListener('resize',()=>{
+    resizeSimCanvas();drawSimCanvas();
+  });
+}
+</script>
+</body>
+</html>
